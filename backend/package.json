@@ -8,7 +8,7 @@
     "start": "node server.js",
     "test": "node --test",
     "test:live": "node scripts/live-smoke.mjs",
-    "check": "node --check server.js && node --check integrations.js && node --check security.js && node --check public_tools.js && node --check ../app.js && node --check ../sw.js"
+    "check": "node --check server.js && node --check integrations.js && node --check security.js && node --check public_tools.js && node --check local_conversation.js && node --check ../app.js && node --check ../sw.js"
   },
   "dependencies": {
     "express": "^4.21.2",
