@@ -93,7 +93,7 @@ function loadVoices() {
   const select = $("voiceSelect");
   const picked = preferenceVoice(voiceList);
   select.replaceChildren(new Option("اختاري صوتاً عربياً", ""));
-  for (const voice of voiceList) {
+  for (const voice of voiceList.filter((item) => /^ar([_-]|$)/i.test(item.lang))) {
     const option = new Option(`${voice.name} — ${voice.lang}${voice.default ? " (افتراضي)" : ""}`, voice.name);
     select.add(option);
   }
@@ -102,12 +102,16 @@ function loadVoices() {
 
 function speak(text) {
   if (!$("voiceToggle").checked || !("speechSynthesis" in window)) return;
+  const selected = voiceList.find((voice) => voice.name === $("voiceSelect").value) || preferenceVoice(voiceList);
+  if (!selected) {
+    $("voiceHint").textContent = "ما لقيت صوتاً عربياً على هالجهاز؛ جرّبي جهازاً فيه صوت عربي.";
+    return;
+  }
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = selected?.lang || "ar-JO";
+  utterance.lang = selected.lang || "ar-JO";
   utterance.rate = Number($("rateInput").value || 0.95);
-  const selected = voiceList.find((voice) => voice.name === $("voiceSelect").value) || preferenceVoice(voiceList);
-  if (selected) utterance.voice = selected;
+  utterance.voice = selected;
   window.speechSynthesis.speak(utterance);
 }
 
