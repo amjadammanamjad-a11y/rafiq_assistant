@@ -333,7 +333,6 @@ async function refreshIntegrations() {
 
 $("chatForm").addEventListener("submit", (event) => { event.preventDefault(); submitMessage($("messageInput").value); });
 $("micButton").addEventListener("click", () => listening && recognition ? recognition.stop() : startRecognition());
-$("refreshIntegrations").addEventListener("click", refreshIntegrations);
 $("settingsButton").addEventListener("click", () => $("settingsDialog").showModal());
 $("voiceStopButton").addEventListener("click", () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); });
 $("testVoiceButton").addEventListener("click", () => speak("يا هلا والله، أنا رفيق. جاهزة أسمعك وأساعدك."));
@@ -359,4 +358,3 @@ if ("speechSynthesis" in window) {
   window.speechSynthesis.onvoiceschanged = loadVoices;
 }
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
-refreshIntegrations();
