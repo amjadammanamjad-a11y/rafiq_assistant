@@ -1,7 +1,7 @@
 import { convertCurrency, getWeather, searchWikipedia } from "../public_tools.js";
 
 const checks = [
-  ["Wikipedia Arabic search", async () => (await searchWikipedia("عمّان")).results.length > 0],
+  ["Wikipedia Arabic search", async () => (await searchWikipedia("الأردن")).results.length > 0],
   ["Open-Meteo current weather", async () => Boolean((await getWeather("عمّان")).current?.temperature_2m !== undefined)],
   ["Frankfurter currency rates", async () => Number.isFinite((await convertCurrency(1, "USD", "JOD")).result)],
 ];

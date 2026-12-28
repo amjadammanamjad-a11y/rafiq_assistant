@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: rafiq-assistant-v3
+    name: rafiq-assistant-dev
     runtime: node
     plan: free
     rootDir: backend

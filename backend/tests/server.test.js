@@ -19,7 +19,12 @@ test("app gates private APIs, serves only the public shell, and logs out securel
 
   const health = await request("/healthz");
   assert.equal(health.status, 200);
-  assert.equal((await health.json()).ok, true);
+  assert.deepEqual(await health.json(), { ok: true, service: "rafiq-assistant", version: "3.0.0" });
+  const shell = await request("/");
+  assert.equal(shell.status, 200);
+  assert.match(await shell.text(), /<html lang="ar" dir="rtl">/);
+  assert.equal((await request("/manifest.webmanifest")).status, 200);
+  assert.equal((await request("/icons/icon.svg")).status, 200);
   assert.equal((await request("/api/integrations/status")).status, 401);
   assert.equal((await request("/backend/server.js")).status, 404);
 
