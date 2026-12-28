@@ -113,7 +113,7 @@ function loadVoices() {
   return voiceList;
 }
 
-async function speak(text) {
+function speak(text) {
   if (!$("voiceToggle").checked) {
     $("voiceHint").textContent = "القراءة الصوتية مطفّية من الإعدادات.";
     return false;
@@ -122,35 +122,24 @@ async function speak(text) {
     $("voiceHint").textContent = "متصفحك ما بدعم قراءة الردود بصوت؛ جرّبي Chrome أو Safari المحدّث.";
     return false;
   }
-  let voices = loadVoices();
-  if (!voices.length) {
-    await new Promise((resolve) => {
-      const started = Date.now();
-      const timer = setInterval(() => {
-        voices = window.speechSynthesis.getVoices();
-        if (voices.length || Date.now() - started > 1800) {
-          clearInterval(timer);
-          resolve();
-        }
-      }, 120);
-    });
-    loadVoices();
-  }
+  const voices = window.speechSynthesis.getVoices();
+  if (voices.length) voiceList = voices;
   const selected = voiceList.find((voice) => voice.name === $("voiceSelect").value && /^ar([_-]|$)/i.test(voice.lang)) || preferenceVoice(voiceList);
-  if (!selected) {
-    $("voiceHint").textContent = "ما لقيت صوتاً عربياً مثبّتاً على هالجهاز. فعّلي صوتاً عربياً من إعدادات الجهاز، أو جرّبي جهازاً ثاني.";
-    return false;
-  }
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(String(text));
-  utterance.lang = selected.lang || "ar-JO";
+  utterance.lang = selected?.lang || "ar-JO";
   utterance.rate = Number($("rateInput").value || 0.95);
-  utterance.voice = selected;
+  if (selected) {
+    utterance.voice = selected;
+    $("voiceHint").textContent = `عم بستخدم الصوت العربي ${selected.name}.`;
+  } else {
+    $("voiceHint").textContent = "ما ظهر صوت عربي بالقائمة؛ عم أجرّب صوت الجهاز الافتراضي مع ar-JO.";
+  }
   utterance.onstart = () => { $("statusLabel").textContent = "رفيق بحكي معك..."; };
   utterance.onend = () => { $("statusLabel").textContent = "جاهزة أسمعك"; };
   utterance.onerror = (event) => {
     $("statusLabel").textContent = "جاهزة أسمعك";
-    $("voiceHint").textContent = event.error === "not-allowed" ? "المتصفح منع الصوت التلقائي؛ اضغطي زر السماعة لإعادة التشغيل." : "تعذّر تشغيل الصوت؛ جرّبي زر إعادة السماع.";
+    $("voiceHint").textContent = event.error === "not-allowed" ? "المتصفح منع الصوت؛ اضغطي زر السماعة بجانب الرد." : `تعذّر تشغيل الصوت (${event.error || "خطأ غير معروف"}). جرّبي زر إعادة السماع.`;
   };
   window.speechSynthesis.speak(utterance);
   window.speechSynthesis.resume();
