@@ -334,7 +334,7 @@ async function refreshIntegrations() {
 async function checkAuth() {
   try {
     const state = await api("/api/auth/status");
-    $("loginPanel").hidden = state.loginRequired && !state.authenticated;
+    $("loginPanel").hidden = !(state.loginRequired && !state.authenticated);
     $("appContent").hidden = state.loginRequired && !state.authenticated;
     $("logoutButton").hidden = !state.authenticated || !state.loginRequired;
     if (state.authenticated) refreshIntegrations();
