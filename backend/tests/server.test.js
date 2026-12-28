@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../server.js";
 
-test("app gates private APIs, serves only the public shell, and logs out securely", async (t) => {
+test("app opens the Arabic chat directly and protects project administration", async (t) => {
   const prior = { OPENAI_ENABLE: process.env.OPENAI_ENABLE, GITHUB_ENABLE_DISPATCH: process.env.GITHUB_ENABLE_DISPATCH, RENDER_ENABLE_DEPLOYS: process.env.RENDER_ENABLE_DEPLOYS };
   process.env.OPENAI_ENABLE = "false";
   process.env.GITHUB_ENABLE_DISPATCH = "false";
@@ -22,7 +22,10 @@ test("app gates private APIs, serves only the public shell, and logs out securel
   assert.deepEqual(await health.json(), { ok: true, service: "rafiq-assistant", version: "3.0.0" });
   const shell = await request("/");
   assert.equal(shell.status, 200);
-  assert.match(await shell.text(), /<html lang="ar" dir="rtl">/);
+  const shellText = await shell.text();
+  assert.match(shellText, /<html lang="ar" dir="rtl">/);
+  assert.match(shellText, /<main id="appContent">/);
+  assert.doesNotMatch(shellText, /loginPanel|accessToken/);
   assert.equal((await request("/manifest.webmanifest")).status, 200);
   assert.equal((await request("/icons/icon.svg")).status, 200);
   assert.equal((await request("/api/integrations/status")).status, 401);
@@ -40,6 +43,8 @@ test("app gates private APIs, serves only the public shell, and logs out securel
   const badOrigin = await request("/api/auth/logout", { method: "POST", headers: { Cookie: cookie, Origin: "https://not-rafiq.example", "Content-Type": "application/json" }, body: "{}" });
   assert.equal(badOrigin.status, 403);
 
+  const publicChat = await request("/api/chat", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "مرحبا" }] }) });
+  assert.equal(publicChat.status, 503);
   const chat = await request("/api/chat", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "مرحبا" }] }) });
   assert.equal(chat.status, 503);
   const deploy = await request("/api/render/deploy", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ serviceId: "srv_test", confirm: true }) });
@@ -47,10 +52,10 @@ test("app gates private APIs, serves only the public shell, and logs out securel
   const dispatch = await request("/api/github/workflows/dispatch", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ repository: "owner/repo", workflow: "ci.yml", ref: "main", confirm: true }) });
   assert.equal(dispatch.status, 403);
 
-  const time = await request("/api/tools/time?timeZone=Asia%2FAmman", { headers: { Cookie: cookie } });
+  const time = await request("/api/tools/time?timeZone=Asia%2FAmman");
   assert.equal(time.status, 200);
   assert.equal((await time.json()).timeZone, "Asia/Amman");
-  const conversion = await request("/api/chat", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "حوّل 2 km إلى mi" }] }) });
+  const conversion = await request("/api/chat", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "حوّل 2 km إلى mi" }] }) });
   assert.equal(conversion.status, 200);
   assert.match((await conversion.json()).answer, /1\.2427/);
 
