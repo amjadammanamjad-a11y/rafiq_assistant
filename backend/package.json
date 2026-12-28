@@ -1,13 +1,14 @@
 {
   "name": "rafiq-assistant-backend",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "check": "node --check server.js && node --check integrations.js && node --check security.js && node --check ../app.js && node --check ../sw.js"
+    "test:live": "node scripts/live-smoke.mjs",
+    "check": "node --check server.js && node --check integrations.js && node --check security.js && node --check public_tools.js && node --check ../app.js && node --check ../sw.js"
   },
   "dependencies": {
     "express": "^4.21.2",

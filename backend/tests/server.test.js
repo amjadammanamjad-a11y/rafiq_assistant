@@ -42,6 +42,13 @@ test("app gates private APIs, serves only the public shell, and logs out securel
   const dispatch = await request("/api/github/workflows/dispatch", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ repository: "owner/repo", workflow: "ci.yml", ref: "main", confirm: true }) });
   assert.equal(dispatch.status, 403);
 
+  const time = await request("/api/tools/time?timeZone=Asia%2FAmman", { headers: { Cookie: cookie } });
+  assert.equal(time.status, 200);
+  assert.equal((await time.json()).timeZone, "Asia/Amman");
+  const conversion = await request("/api/chat", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "حوّل 2 km إلى mi" }] }) });
+  assert.equal(conversion.status, 200);
+  assert.match((await conversion.json()).answer, /1\.2427/);
+
   const logout = await request("/api/auth/logout", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: "{}" });
   assert.equal(logout.status, 200);
   assert.equal((await (await request("/api/auth/status", { headers: { Cookie: cookie } })).json()).authenticated, false);

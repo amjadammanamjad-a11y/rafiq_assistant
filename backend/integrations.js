@@ -1,4 +1,5 @@
 import { isAllowedRepo, parseAllowlist } from "./security.js";
+import { convertCurrency, convertUnits, getTime, getWeather, searchWikipedia } from "./public_tools.js";
 
 const githubBase = "https://api.github.com";
 const renderBase = "https://api.render.com/v1";
@@ -112,6 +113,10 @@ export async function runReadTool(name, args = {}) {
     case "render_list_services": return listRenderServices();
     case "render_recent_deploys": return listRenderDeploys(String(args.service_id || ""));
     case "database_overview": return getDatabaseOverview();
+    case "current_time": return getTime(String(args.time_zone || "Asia/Amman"));
+    case "web_search": return searchWikipedia(String(args.query || ""));
+    case "weather_current": return getWeather(String(args.place || ""));
+    case "convert_value": return /^[A-Z]{3}$/i.test(String(args.from || "")) && /^[A-Z]{3}$/i.test(String(args.to || "")) ? convertCurrency(args.amount, args.from, args.to) : convertUnits(args.amount, args.from, args.to);
     default: throw new Error("أداة غير مسموحة.");
   }
 }
@@ -122,4 +127,8 @@ export const assistantTools = [
   { type: "function", name: "render_list_services", description: "اعرض خدمات Render التي يراها المفتاح الموصول. قراءة فقط.", parameters: { type: "object", properties: {}, required: [], additionalProperties: false }, strict: true },
   { type: "function", name: "render_recent_deploys", description: "اعرض آخر عمليات نشر لخدمة Render. قراءة فقط.", parameters: { type: "object", properties: { service_id: { type: "string" } }, required: ["service_id"], additionalProperties: false }, strict: true },
   { type: "function", name: "database_overview", description: "اعرض أسماء جداول قاعدة البيانات الموصولة بحساب قراءة فقط، بدون قراءة سجلاتها أو تعديلها.", parameters: { type: "object", properties: {}, required: [], additionalProperties: false }, strict: true },
+  { type: "function", name: "current_time", description: "اعرض التاريخ والوقت الحاليين في منطقة IANA الزمنية المطلوبة مثل Asia/Amman أو Europe/London.", parameters: { type: "object", properties: { time_zone: { type: "string" } }, required: ["time_zone"], additionalProperties: false }, strict: true },
+  { type: "function", name: "web_search", description: "ابحث في ويكيبيديا العربية وأعد نتائج مع روابطها وتاريخ البحث. لا تعرض البحث كأنه تغطية لكل الويب أو للأخبار العاجلة.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"], additionalProperties: false }, strict: true },
+  { type: "function", name: "weather_current", description: "اجلب الطقس الحالي بمدينة من Open-Meteo مع وقت المصدر وموقعه.", parameters: { type: "object", properties: { place: { type: "string" } }, required: ["place"], additionalProperties: false }, strict: true },
+  { type: "function", name: "convert_value", description: "حوّل وحدات km/m/mi/ft/kg/g/lb/c/f أو العملات ذات رمز ISO من ثلاثة أحرف. أسعار الصرف تعرض تاريخ المصدر.", parameters: { type: "object", properties: { amount: { type: "number" }, from: { type: "string" }, to: { type: "string" } }, required: ["amount", "from", "to"], additionalProperties: false }, strict: true },
 ];

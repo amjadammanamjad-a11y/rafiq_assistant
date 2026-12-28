@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
+import { convertCurrency, convertUnits, getTime, getWeather, searchWikipedia } from "./public_tools.js";
 import { assistantTools, dispatchGitHubWorkflow, integrationStatus, listGitHubRepositories, listGitHubWorkflowRuns, listRenderDeploys, listRenderServices, runReadTool, triggerRenderDeploy } from "./integrations.js";
 import { constantTimeEqual, createSessionSigner, normalizeMessages, parseCookies, SYSTEM_INSTRUCTIONS } from "./security.js";
 
@@ -115,7 +116,7 @@ export function createApp({ config = process.env } = {}) {
     next();
   };
 
-  app.get("/healthz", (_req, res) => res.json({ ok: true, service: "rafiq-assistant", version: "2.0.0" }));
+  app.get("/healthz", (_req, res) => res.json({ ok: true, service: "rafiq-assistant", version: "3.0.0" }));
   app.get("/api/auth/status", (req, res) => res.json({ loginRequired: Boolean(configuredToken), authenticated: authenticated(req) }));
   app.post("/api/auth/login", loginLimit, (req, res) => {
     if (!configuredToken) return res.json({ ok: true, loginRequired: false });
@@ -146,6 +147,26 @@ export function createApp({ config = process.env } = {}) {
     try { res.json(await runReadTool("database_overview")); }
     catch (error) { res.status(503).json({ error: String(error.message || "قاعدة البيانات غير متاحة.") }); }
   });
+  app.get("/api/tools/time", requireAuth, (req, res) => {
+    try { res.json(getTime(String(req.query.timeZone || "Asia/Amman"))); }
+    catch (error) { res.status(400).json({ error: error.message }); }
+  });
+  app.get("/api/tools/search", requireAuth, async (req, res) => {
+    try { res.json(await searchWikipedia(String(req.query.q || ""))); }
+    catch (error) { res.status(502).json({ error: String(error.message || "تعذّر البحث.") }); }
+  });
+  app.get("/api/tools/weather", requireAuth, async (req, res) => {
+    try { res.json(await getWeather(String(req.query.place || ""))); }
+    catch (error) { res.status(502).json({ error: String(error.message || "تعذّر جلب الطقس.") }); }
+  });
+  app.get("/api/tools/convert", requireAuth, async (req, res) => {
+    try {
+      const amount = String(req.query.amount || "");
+      const from = String(req.query.from || "");
+      const to = String(req.query.to || "");
+      res.json(/^[A-Za-z]{3}$/.test(from) && /^[A-Za-z]{3}$/.test(to) ? await convertCurrency(amount, from, to) : convertUnits(amount, from, to));
+    } catch (error) { res.status(400).json({ error: String(error.message || "تعذّر التحويل.") }); }
+  });
   app.get("/api/github/workflows", requireAuth, async (req, res) => {
     try { res.json(await listGitHubWorkflowRuns(String(req.query.repository || ""))); }
     catch (error) { res.status(403).json({ error: String(error.message || "تعذّر قراءة حالة GitHub Actions.") }); }
@@ -166,7 +187,40 @@ export function createApp({ config = process.env } = {}) {
   app.post("/api/chat", requireAuth, sameOrigin, chatLimit, async (req, res) => {
     const messages = normalizeMessages(req.body?.messages);
     if (!messages.length) return res.status(400).json({ error: "اكتبي رسالة أول." });
-    try { res.json({ answer: await requestAssistant(messages) }); }
+    const prompt = messages.at(-1)?.content?.[0]?.text || "";
+    const userZone = String(req.body?.timeZone || "Asia/Amman").slice(0, 80);
+    const weatherMatch = prompt.match(/(?:الطقس|طقس|كيف الجو|حالة الجو).*?(?:في|بـ)\s*(.+)$/i);
+    const searchMatch = prompt.match(/^(?:ابحث|دور(?:لي)?|فتش(?:لي)?)(?:\s+عن)?\s+(.+)$/i);
+    const currencyMatch = prompt.match(/(?:حوّل|حول|كم يساوي)\s*([\d.,]+)\s*([A-Z]{3})\s*(?:إلى|الى|ل|to)\s*([A-Z]{3})/i);
+    const conversionMatch = prompt.match(/(?:حوّل|حول|كم يساوي)\s*([\d.,]+)\s*([a-zA-Z]{1,3})\s*(?:إلى|الى|ل|to)\s*([a-zA-Z]{1,3})/i);
+    const timeAsked = /(?:الساعة|الوقت|توقيت)/i.test(prompt);
+    try {
+      if (weatherMatch) {
+        const weather = await getWeather(weatherMatch[1].trim());
+        const c = weather.current;
+        return res.json({ answer: `الجو بـ${weather.place}: الحرارة ${c.temperature_2m}°، والمحسوسة ${c.apparent_temperature}°، والرطوبة ${c.relative_humidity_2m}%، والرياح ${c.wind_speed_10m}. هاي قراءة وقت ${c.time} من ${weather.source}.`, sources: [{ title: `طقس ${weather.place} — ${weather.source}`, url: `https://open-meteo.com/` }] });
+      }
+      if (searchMatch) {
+        const data = await searchWikipedia(searchMatch[1]);
+        const sources = data.results.map((item) => ({ title: item.title, url: item.url }));
+        const answer = data.results.length ? `لقيتلك نتائج من ${data.source}:\n${data.results.map((item, i) => `${i + 1}. ${item.title}: ${item.snippet}`).join("\n")}\nوقت البحث: ${data.checkedAt}.` : `ما لقيت نتائج واضحة على ويكيبيديا العربية عن ${searchMatch[1]}.`;
+        return res.json({ answer, sources });
+      }
+      if (currencyMatch) {
+        const result = await convertCurrency(currencyMatch[1].replace(",", "."), currencyMatch[2], currencyMatch[3]);
+        return res.json({ answer: `${result.amount} ${result.from} تقريباً ${result.result} ${result.to}، حسب سعر ${result.date} من ${result.source}.`, sources: [{ title: `أسعار صرف ${result.date} — ${result.source}`, url: "https://frankfurter.dev/" }] });
+      }
+      if (conversionMatch) {
+        const result = convertUnits(conversionMatch[1].replace(",", "."), conversionMatch[2], conversionMatch[3]);
+        return res.json({ answer: `${result.amount} ${result.from} تساوي ${result.result} ${result.to}.` });
+      }
+      if (timeAsked) {
+        const zoneMatch = prompt.match(/[A-Za-z_]+\/[A-Za-z_+-]+(?:\/[A-Za-z_+-]+)?/);
+        const data = getTime(zoneMatch?.[0] || userZone);
+        return res.json({ answer: `هسا الساعة ${data.formatted} حسب ${data.timeZone}.` });
+      }
+      res.json({ answer: await requestAssistant(messages) });
+    }
     catch (error) {
       const status = [401, 403, 429, 503].includes(error.status) ? error.status : 502;
       res.status(status).json({ error: error.status === 503 ? error.message : "صار خلل بالاتصال، جرّبي كمان شوي." });

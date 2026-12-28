@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const conversation = $("conversation");
-const chatHistory = [];
+const chatHistory = loadChatHistory();
 let recognition = null;
 let listening = false;
 let voiceList = [];
@@ -13,6 +13,21 @@ function storageSet(key, value) {
   try { localStorage.setItem(key, value); } catch { /* Voice preferences are optional. */ }
 }
 
+function loadChatHistory() {
+  try {
+    const rows = JSON.parse(localStorage.getItem("rafiqChatHistory") || "[]");
+    return Array.isArray(rows) ? rows.filter((item) => ["user", "assistant"].includes(item?.role) && typeof item.content === "string").slice(-40) : [];
+  } catch { return []; }
+}
+
+function persistChatHistory() { storageSet("rafiqChatHistory", JSON.stringify(chatHistory.slice(-40))); }
+
+function renderSavedHistory() {
+  if (!chatHistory.length) return;
+  conversation.replaceChildren();
+  for (const item of chatHistory) addMessage(item.content, item.role, false);
+}
+
 async function api(url, options = {}) {
   const headers = new Headers(options.headers || {});
   if (options.body && !headers.has("Content-Type") && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
@@ -22,7 +37,7 @@ async function api(url, options = {}) {
   return data;
 }
 
-function addMessage(text, who = "assistant") {
+function addMessage(text, who = "assistant", scroll = true) {
   const row = document.createElement("div");
   row.className = `message ${who}`;
   if (who === "assistant") {
@@ -36,7 +51,23 @@ function addMessage(text, who = "assistant") {
   bubble.textContent = text;
   row.append(bubble);
   conversation.append(row);
-  conversation.scrollTop = conversation.scrollHeight;
+  if (scroll) conversation.scrollTop = conversation.scrollHeight;
+}
+
+function showSources(sources = []) {
+  if (!Array.isArray(sources) || !sources.length) return;
+  const section = document.createElement("div");
+  section.className = "source-links";
+  for (const source of sources.slice(0, 5)) {
+    if (!source?.url || !/^https:\/\//.test(source.url)) continue;
+    const link = document.createElement("a");
+    link.href = source.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = source.title || "المصدر";
+    section.append(link);
+  }
+  if (section.childElementCount) conversation.append(section);
 }
 
 function preferenceVoice(voices) {
@@ -75,13 +106,15 @@ function speak(text) {
 }
 
 async function respond(message) {
-  chatHistory.push({ role: "user", content: message });
   try {
     $("statusLabel").textContent = "بفكر وبرد عليك...";
-    const result = await api("/api/chat", { method: "POST", body: JSON.stringify({ messages: chatHistory.slice(-16) }) });
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Amman";
+    const result = await api("/api/chat", { method: "POST", body: JSON.stringify({ messages: chatHistory.slice(-16), timeZone }) });
     const answer = result.answer || "ما وصلني رد واضح، جرّبي تحكيلي مرة ثانية.";
     chatHistory.push({ role: "assistant", content: answer });
+    persistChatHistory();
     addMessage(answer);
+    showSources(result.sources);
     speak(answer);
   } catch (error) {
     addMessage(error.message);
@@ -94,6 +127,8 @@ function submitMessage(message) {
   const clean = String(message || "").trim().slice(0, 4000);
   if (!clean) return;
   addMessage(clean, "user");
+  chatHistory.push({ role: "user", content: clean });
+  persistChatHistory();
   $("messageInput").value = "";
   respond(clean);
 }
@@ -325,10 +360,25 @@ $("chatForm").addEventListener("submit", (event) => { event.preventDefault(); su
 $("micButton").addEventListener("click", () => listening && recognition ? recognition.stop() : startRecognition());
 $("refreshIntegrations").addEventListener("click", refreshIntegrations);
 $("settingsButton").addEventListener("click", () => $("settingsDialog").showModal());
+$("voiceStopButton").addEventListener("click", () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); });
 $("testVoiceButton").addEventListener("click", () => speak("يا هلا والله، أنا رفيق. جاهزة أسمعك وأساعدك."));
 $("voiceSelect").addEventListener("change", () => storageSet("rafiqVoiceName", $("voiceSelect").value));
 $("voiceToggle").checked = storageGet("rafiqVoiceEnabled") !== "false";
 $("voiceToggle").addEventListener("change", () => storageSet("rafiqVoiceEnabled", String($("voiceToggle").checked)));
+$("themeToggle").checked = storageGet("rafiqDarkMode") === "true";
+document.documentElement.dataset.theme = $("themeToggle").checked ? "dark" : "light";
+$("themeToggle").addEventListener("change", () => {
+  document.documentElement.dataset.theme = $("themeToggle").checked ? "dark" : "light";
+  storageSet("rafiqDarkMode", String($("themeToggle").checked));
+});
+$("clearHistoryButton").addEventListener("click", () => {
+  if (!confirm("أمسح سجل المحادثة المحفوظ على هالجهاز؟")) return;
+  chatHistory.splice(0, chatHistory.length);
+  persistChatHistory();
+  conversation.replaceChildren();
+  addMessage("يا هلا والله! أنا رفيق. شو بتحب أساعدك فيه؟");
+});
+renderSavedHistory();
 if ("speechSynthesis" in window) {
   loadVoices();
   window.speechSynthesis.onvoiceschanged = loadVoices;
