@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5ef">
+  <meta name="description" content="رفيق، مساعدك الصوتي باللغة العربية واللهجة الأردنية">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <title>رفيق | مساعدك الشخصي</title>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">ر</div>
+      <div class="brand-copy"><h1>رفيق</h1><p>مساعدك الشخصي</p></div>
+      <button class="icon-button" id="settingsButton" aria-label="الإعدادات" title="الإعدادات">⚙</button>
+    </header>
+    <section class="welcome" aria-labelledby="welcomeTitle">
+      <div class="eyebrow"><span class="status-dot"></span> جاهز يسمعك</div>
+      <h2 id="welcomeTitle">أهلين، شو بتحب نعمل اليوم؟</h2>
+      <p>احكي معي بالعربي، وباللهجة الأردنية. أنا هون أساعدك.</p>
+    </section>
+    <section class="conversation" id="conversation" aria-live="polite" aria-label="المحادثة">
+      <div class="message assistant"><div class="avatar">ر</div><div class="bubble">أهلين وسهلين! أنا رفيق. احكيلي شو في بالك، أو اضغط على المايك واحكي.</div></div>
+    </section>
+    <section class="voice-panel" aria-label="التحكم الصوتي">
+      <div class="listening-state" id="listeningState">اضغط واحكي، وأنا بسمعك</div>
+      <button class="mic-button" id="micButton" aria-label="ابدأ التحدث"><span class="mic-icon">🎙</span><span class="mic-ring"></span></button>
+      <div class="voice-hint" id="voiceHint">اضغط على المايك للتحدث</div>
+    </section>
+    <form class="composer" id="chatForm"><input id="messageInput" type="text" autocomplete="off" placeholder="اكتب رسالتك هون..." aria-label="اكتب رسالتك"><button type="submit" class="send-button" aria-label="إرسال">➤</button></form>
+    <p class="privacy-note">المحادثة التجريبية تبقى على جهازك. لا ترسل معلومات حساسة.</p>
+  </main>
+  <dialog id="settingsDialog" class="settings-dialog">
+    <form method="dialog" class="settings-head"><h2>إعدادات رفيق</h2><button class="icon-button" aria-label="إغلاق">✕</button></form>
+    <label class="setting-row"><span><strong>الرد بصوت</strong><small>اقرأ ردود رفيق بصوت عربي إذا كان متاحاً</small></span><input type="checkbox" id="voiceToggle" checked></label>
+    <label class="setting-block">سرعة الصوت <input id="rateInput" type="range" min="0.75" max="1.2" step="0.05" value="0.95"></label>
+    <div class="setup-note"><strong>تطوير الذكاء الاصطناعي</strong><p>هذه النسخة الأولى تختبر الواجهة والصوت. الإجابات الذكية المفتوحة تحتاج ربط نموذج ذكاء اصطناعي؛ لن نضع مفتاحاً سرياً داخل التطبيق.</p></div>
+    <button type="button" class="secondary-button" id="testVoiceButton">جرّب الصوت الأردني</button>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
