@@ -4,6 +4,7 @@ const chatHistory = loadChatHistory();
 let recognition = null;
 let listening = false;
 let voiceList = [];
+let lastAssistantText = "";
 let integrationData = null;
 
 function storageGet(key) {
@@ -45,11 +46,22 @@ function addMessage(text, who = "assistant", scroll = true) {
     avatar.className = "avatar";
     avatar.textContent = "ر";
     row.append(avatar);
+    lastAssistantText = text;
   }
   const bubble = document.createElement("div");
   bubble.className = "bubble";
   bubble.textContent = text;
   row.append(bubble);
+  if (who === "assistant") {
+    const replay = document.createElement("button");
+    replay.type = "button";
+    replay.className = "speech-replay";
+    replay.setAttribute("aria-label", "إعادة سماع هذا الرد");
+    replay.title = "إعادة سماع هذا الرد";
+    replay.textContent = "🔊";
+    replay.addEventListener("click", () => speak(text));
+    row.append(replay);
+  }
   conversation.append(row);
   if (scroll) conversation.scrollTop = conversation.scrollHeight;
 }
@@ -88,7 +100,7 @@ function preferenceVoice(voices) {
 }
 
 function loadVoices() {
-  if (!("speechSynthesis" in window)) return;
+  if (!("speechSynthesis" in window)) return [];
   voiceList = window.speechSynthesis.getVoices();
   const select = $("voiceSelect");
   const picked = preferenceVoice(voiceList);
@@ -98,21 +110,51 @@ function loadVoices() {
     select.add(option);
   }
   select.value = picked?.name || "";
+  return voiceList;
 }
 
-function speak(text) {
-  if (!$("voiceToggle").checked || !("speechSynthesis" in window)) return;
-  const selected = voiceList.find((voice) => voice.name === $("voiceSelect").value) || preferenceVoice(voiceList);
+async function speak(text) {
+  if (!$("voiceToggle").checked) {
+    $("voiceHint").textContent = "القراءة الصوتية مطفّية من الإعدادات.";
+    return false;
+  }
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+    $("voiceHint").textContent = "متصفحك ما بدعم قراءة الردود بصوت؛ جرّبي Chrome أو Safari المحدّث.";
+    return false;
+  }
+  let voices = loadVoices();
+  if (!voices.length) {
+    await new Promise((resolve) => {
+      const started = Date.now();
+      const timer = setInterval(() => {
+        voices = window.speechSynthesis.getVoices();
+        if (voices.length || Date.now() - started > 1800) {
+          clearInterval(timer);
+          resolve();
+        }
+      }, 120);
+    });
+    loadVoices();
+  }
+  const selected = voiceList.find((voice) => voice.name === $("voiceSelect").value && /^ar([_-]|$)/i.test(voice.lang)) || preferenceVoice(voiceList);
   if (!selected) {
-    $("voiceHint").textContent = "ما لقيت صوتاً عربياً على هالجهاز؛ جرّبي جهازاً فيه صوت عربي.";
-    return;
+    $("voiceHint").textContent = "ما لقيت صوتاً عربياً مثبّتاً على هالجهاز. فعّلي صوتاً عربياً من إعدادات الجهاز، أو جرّبي جهازاً ثاني.";
+    return false;
   }
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
+  const utterance = new SpeechSynthesisUtterance(String(text));
   utterance.lang = selected.lang || "ar-JO";
   utterance.rate = Number($("rateInput").value || 0.95);
   utterance.voice = selected;
+  utterance.onstart = () => { $("statusLabel").textContent = "رفيق بحكي معك..."; };
+  utterance.onend = () => { $("statusLabel").textContent = "جاهزة أسمعك"; };
+  utterance.onerror = (event) => {
+    $("statusLabel").textContent = "جاهزة أسمعك";
+    $("voiceHint").textContent = event.error === "not-allowed" ? "المتصفح منع الصوت التلقائي؛ اضغطي زر السماعة لإعادة التشغيل." : "تعذّر تشغيل الصوت؛ جرّبي زر إعادة السماع.";
+  };
   window.speechSynthesis.speak(utterance);
+  window.speechSynthesis.resume();
+  return true;
 }
 
 async function respond(message) {
@@ -344,7 +386,8 @@ async function refreshIntegrations() {
 $("chatForm").addEventListener("submit", (event) => { event.preventDefault(); submitMessage($("messageInput").value); });
 $("micButton").addEventListener("click", () => listening && recognition ? recognition.stop() : startRecognition());
 $("settingsButton").addEventListener("click", () => $("settingsDialog").showModal());
-$("voiceStopButton").addEventListener("click", () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); });
+$("voicePlayButton").addEventListener("click", () => lastAssistantText ? speak(lastAssistantText) : ($("voiceHint").textContent = "لسه ما في رد أسمّعك إياه."));
+$("voiceStopButton").addEventListener("click", () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); $("statusLabel").textContent = "جاهزة أسمعك"; });
 $("testVoiceButton").addEventListener("click", () => speak("يا هلا والله، أنا رفيق. جاهزة أسمعك وأساعدك."));
 $("voiceSelect").addEventListener("change", () => storageSet("rafiqVoiceName", $("voiceSelect").value));
 $("voiceToggle").checked = storageGet("rafiqVoiceEnabled") !== "false";
@@ -365,6 +408,9 @@ $("clearHistoryButton").addEventListener("click", () => {
 renderSavedHistory();
 if ("speechSynthesis" in window) {
   loadVoices();
+  window.speechSynthesis.addEventListener?.("voiceschanged", loadVoices);
   window.speechSynthesis.onvoiceschanged = loadVoices;
+} else {
+  $("voiceHint").textContent = "متصفحك ما بدعم إخراج الصوت؛ جرّبي Chrome أو Safari المحدّث.";
 }
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
