@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createApp } from "../server.js";
+
+test("app gates private APIs, serves only the public shell, and logs out securely", async (t) => {
+  const prior = { OPENAI_ENABLE: process.env.OPENAI_ENABLE, GITHUB_ENABLE_DISPATCH: process.env.GITHUB_ENABLE_DISPATCH, RENDER_ENABLE_DEPLOYS: process.env.RENDER_ENABLE_DEPLOYS };
+  process.env.OPENAI_ENABLE = "false";
+  process.env.GITHUB_ENABLE_DISPATCH = "false";
+  process.env.RENDER_ENABLE_DEPLOYS = "false";
+  t.after(() => {
+    for (const [key, value] of Object.entries(prior)) value === undefined ? delete process.env[key] : process.env[key] = value;
+  });
+  const app = createApp({ config: { NODE_ENV: "test", RAFIQ_ACCESS_TOKEN: "test-access-token", TRUST_PROXY: "0" } });
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const request = (path, options = {}) => fetch(origin + path, options);
+
+  const health = await request("/healthz");
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).ok, true);
+  assert.equal((await request("/api/integrations/status")).status, 401);
+  assert.equal((await request("/backend/server.js")).status, 404);
+
+  const wrongLogin = await request("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accessToken: "wrong" }) });
+  assert.equal(wrongLogin.status, 401);
+  const login = await request("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accessToken: "test-access-token" }) });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get("set-cookie")?.split(";")[0];
+  assert.ok(cookie?.startsWith("rafiq_session="));
+
+  const authState = await request("/api/auth/status", { headers: { Cookie: cookie } });
+  assert.equal((await authState.json()).authenticated, true);
+  const badOrigin = await request("/api/auth/logout", { method: "POST", headers: { Cookie: cookie, Origin: "https://not-rafiq.example", "Content-Type": "application/json" }, body: "{}" });
+  assert.equal(badOrigin.status, 403);
+
+  const chat = await request("/api/chat", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "مرحبا" }] }) });
+  assert.equal(chat.status, 503);
+  const deploy = await request("/api/render/deploy", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ serviceId: "srv_test", confirm: true }) });
+  assert.equal(deploy.status, 403);
+  const dispatch = await request("/api/github/workflows/dispatch", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ repository: "owner/repo", workflow: "ci.yml", ref: "main", confirm: true }) });
+  assert.equal(dispatch.status, 403);
+
+  const logout = await request("/api/auth/logout", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: "{}" });
+  assert.equal(logout.status, 200);
+  assert.equal((await (await request("/api/auth/status", { headers: { Cookie: cookie } })).json()).authenticated, false);
+});

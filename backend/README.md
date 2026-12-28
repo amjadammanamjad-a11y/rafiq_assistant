@@ -1,8 +1,7 @@
-# Rafiq AI backend
+# Rafiq backend
 
-Node.js API for Rafiq. The OpenAI key must be stored as the Render environment variable `OPENAI_API_KEY`; never put it in browser code or GitHub.
+The backend also serves the repository's static PWA shell from its parent directory. Run `npm install`, copy `.env.example` to `.env`, and use `npm test`, `npm run check`, and `npm start`.
 
-- `GET /healthz`
-- `POST /api/chat` with `{ "messages": [{"role":"user","content":"..."}] }`
+Production requires `RAFIQ_ACCESS_TOKEN`. AI calls require both `OPENAI_API_KEY` and the explicit `OPENAI_ENABLE=true` setting. GitHub and Render API keys stay on the server. Database integration requires a read-only PostgreSQL URL. GitHub workflow dispatch and Render deploy requests stay disabled unless their opt-in flags and resource allowlists are configured; each request also needs an explicit confirmation from the UI.
 
-Set `OPENAI_MODEL` to a model available to your API project if needed.
+See the repository root README for the full setup and remaining limits.

@@ -1,13 +1,16 @@
 {
-  "name": "rafiq-ai-backend",
-  "version": "1.0.0",
+  "name": "rafiq-assistant-backend",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=20" },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test",
+    "check": "node --check server.js && node --check integrations.js && node --check security.js && node --check ../app.js && node --check ../sw.js"
   },
   "dependencies": {
     "express": "^4.21.2",
-    "cors": "^2.8.5"
+    "pg": "^8.13.1"
   }
 }

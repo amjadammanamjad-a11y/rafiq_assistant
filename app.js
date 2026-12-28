@@ -1,10 +1,337 @@
-const conversation=document.getElementById("conversation"),micButton=document.getElementById("micButton"),stateLabel=document.getElementById("listeningState"),hint=document.getElementById("voiceHint"),form=document.getElementById("chatForm"),input=document.getElementById("messageInput"),dialog=document.getElementById("settingsDialog"),voiceToggle=document.getElementById("voiceToggle"),rateInput=document.getElementById("rateInput");let recognition=null,listening=false;const chatHistory=[];
-function addMessage(text,who="assistant"){const row=document.createElement("div");row.className=`message ${who}`;if(who==="assistant"){const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent="ر";row.appendChild(avatar)}const bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=text;row.appendChild(bubble);conversation.appendChild(row);conversation.scrollTop=conversation.scrollHeight}
-function speak(text){if(!voiceToggle.checked||!("speechSynthesis"in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="ar-JO";u.rate=Number(rateInput.value);const voices=window.speechSynthesis.getVoices(),arabic=voices.find(v=>/^ar(-|_)/i.test(v.lang))||voices.find(v=>/arab/i.test(v.name));if(arabic)u.voice=arabic;window.speechSynthesis.speak(u)}
-function localReply(message){const m=message.toLowerCase().replace(/[ًٌٍَُِّْـ]/g,"");if(/مرحبا|أهلين|هلا|السلام عليكم|يسعد صباحك|مسا الخير/.test(m))return"يا مية هلا! نورت. كيفك؟ شو حاب نعمل اليوم؟";if(/اسمك|مين انت|من أنت/.test(m))return"أنا رفيق، مساعدك الشخصي. بحكي معك باللهجة الأردنية، وبحاول أكون واضح ومفيد من غير حكي معقّد.";if(/الوقت|الساعة/.test(m))return`هسّا الساعة ${new Intl.DateTimeFormat("ar-JO",{hour:"numeric",minute:"2-digit"}).format(new Date())} حسب جهازك.`;if(/التاريخ|اليوم أي يوم|شو اليوم/.test(m))return`اليوم ${new Intl.DateTimeFormat("ar-JO",{weekday:"long",year:"numeric",month:"long",day:"numeric"}).format(new Date())}.`;if(/شكرا|يسلمو|مشكور|يعطيك العافية/.test(m))return"الله يعافيك، ولو! أنا بالخدمة.";if(/كيفك|كيف الحال|شو أخبارك/.test(m))return"الحمد لله تمام، دامك بخير. إنت كيفك؟";if(/مش فاهم|ما فهمت|وضحلي|اشرحلي/.test(m))return"ولا يهمك. خليني أبسّطها إلك خطوة خطوة، واحكيلي وين بالزبط حسّيت الموضوع مش واضح.";if(/باي|مع السلامة|تصبح على خير/.test(m))return"الله معك، دير بالك على حالك. بنحكي قريب إن شاء الله.";return"وصلتني رسالتك. بدي أكون صريح معك: هاي النسخة لسه تجريبية وما فيها ربط ذكاء اصطناعي كامل. احكيلي، وبقدر أساعدك بالردود الأساسية؛ والخطوة الجاية نربطني بنموذج ذكي مع تعليمات واضحة حتى أحافظ على اللهجة الأردنية الطبيعية."}
-async function respond(message){chatHistory.push({role:"user",content:message});try{const r=await fetch("https://rafiq-ai.onrender.com/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:chatHistory})});const data=await r.json();if(!r.ok)throw new Error(data.error||"AI_NOT_READY");const reply=data.answer||"ما وصلني رد واضح، جرّب تحكيلي مرة ثانية.";chatHistory.push({role:"assistant",content:reply});addMessage(reply);speak(reply)}catch(err){const reply=err.message==="OPENAI_API_KEY_MISSING"?"وصلنا لخدمة الذكاء الاصطناعي، بس لسه مفتاح التشغيل السري مش مضاف على الخادم. أول ما ينضاف، بقدر أرد عليك بشكل ذكي وباللهجة الأردنية.":"حالياً مش قادر أوصل لخدمة الذكاء الاصطناعي. جرّب بعد شوي، أو تأكد إن الخادم شغّال.";addMessage(reply)}finally{stateLabel.textContent="جاهز يسمعك"}}
-function submitMessage(message){const clean=message.trim();if(!clean)return;addMessage(clean,"user");input.value="";stateLabel.textContent="ثواني وبرد عليك...";respond(clean)}
-form.addEventListener("submit",e=>{e.preventDefault();submitMessage(input.value)});document.getElementById("settingsButton").addEventListener("click",()=>dialog.showModal());document.getElementById("testVoiceButton").addEventListener("click",()=>speak("يا هلا والله! أنا رفيق، جاهز أسمعك وأساعدك."));
-function setListening(value){listening=value;micButton.classList.toggle("listening",value);micButton.setAttribute("aria-label",value?"إيقاف الاستماع":"ابدأ التحدث");stateLabel.textContent=value?"سامعك... احكي براحتك":"اضغط واحكي، وأنا بسمعك";hint.textContent=value?"اضغط مرة ثانية لإنهاء التسجيل":"اضغط على المايك للتحدث"}
-function startRecognition(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){stateLabel.textContent="التعرّف على الصوت غير مدعوم بهذا المتصفح";addMessage("متصفحك ما بدعم تحويل الصوت إلى نص. جرّب فتح رفيق بمتصفح Chrome على أندرويد، أو اكتب رسالتك.");return}recognition=new SR();recognition.lang="ar-JO";recognition.interimResults=true;recognition.continuous=false;let finalText="";recognition.onstart=()=>setListening(true);recognition.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=t;else interim+=t}hint.textContent=finalText||interim||"سامعك..."};recognition.onerror=e=>{setListening(false);stateLabel.textContent=e.error==="not-allowed"?"اسمح للمتصفح باستخدام المايك":"صار خلل بسيط بالصوت، جرّب مرة ثانية"};recognition.onend=()=>{setListening(false);if(finalText.trim())submitMessage(finalText)};try{recognition.start()}catch{setListening(false)}}
-micButton.addEventListener("click",()=>{if(listening&&recognition)recognition.stop();else startRecognition()});if("serviceWorker"in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+const $ = (id) => document.getElementById(id);
+const conversation = $("conversation");
+const chatHistory = [];
+let recognition = null;
+let listening = false;
+let voiceList = [];
+let integrationData = null;
+
+function storageGet(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function storageSet(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* Voice preferences are optional. */ }
+}
+
+async function api(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (options.body && !headers.has("Content-Type") && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  const response = await fetch(url, { ...options, headers, credentials: "same-origin" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `صار خطأ (${response.status}).`);
+  return data;
+}
+
+function addMessage(text, who = "assistant") {
+  const row = document.createElement("div");
+  row.className = `message ${who}`;
+  if (who === "assistant") {
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = "ر";
+    row.append(avatar);
+  }
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = text;
+  row.append(bubble);
+  conversation.append(row);
+  conversation.scrollTop = conversation.scrollHeight;
+}
+
+function preferenceVoice(voices) {
+  const saved = storageGet("rafiqVoiceName");
+  if (saved) {
+    const found = voices.find((voice) => voice.name === saved);
+    if (found) return found;
+  }
+  const arabic = voices.filter((voice) => /^ar([_-]|$)/i.test(voice.lang));
+  const likelyFeminine = /female|woman|zira|sara|salma|layla|laila|noura|nora|huda|heba|lina|mariam|fatima/i;
+  return arabic.find((voice) => likelyFeminine.test(voice.name)) || arabic[0] || voices[0] || null;
+}
+
+function loadVoices() {
+  if (!("speechSynthesis" in window)) return;
+  voiceList = window.speechSynthesis.getVoices();
+  const select = $("voiceSelect");
+  const picked = preferenceVoice(voiceList);
+  select.replaceChildren(new Option("اختاري صوتاً عربياً", ""));
+  for (const voice of voiceList) {
+    const option = new Option(`${voice.name} — ${voice.lang}${voice.default ? " (افتراضي)" : ""}`, voice.name);
+    select.add(option);
+  }
+  select.value = picked?.name || "";
+}
+
+function speak(text) {
+  if (!$("voiceToggle").checked || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "ar-JO";
+  utterance.rate = Number($("rateInput").value || 0.95);
+  const selected = voiceList.find((voice) => voice.name === $("voiceSelect").value) || preferenceVoice(voiceList);
+  if (selected) utterance.voice = selected;
+  window.speechSynthesis.speak(utterance);
+}
+
+async function respond(message) {
+  chatHistory.push({ role: "user", content: message });
+  try {
+    $("statusLabel").textContent = "بفكر وبرد عليك...";
+    const result = await api("/api/chat", { method: "POST", body: JSON.stringify({ messages: chatHistory.slice(-16) }) });
+    const answer = result.answer || "ما وصلني رد واضح، جرّبي تحكيلي مرة ثانية.";
+    chatHistory.push({ role: "assistant", content: answer });
+    addMessage(answer);
+    speak(answer);
+  } catch (error) {
+    addMessage(error.message);
+  } finally {
+    $("statusLabel").textContent = "جاهزة أسمعك";
+  }
+}
+
+function submitMessage(message) {
+  const clean = String(message || "").trim().slice(0, 4000);
+  if (!clean) return;
+  addMessage(clean, "user");
+  $("messageInput").value = "";
+  respond(clean);
+}
+
+function setListening(value, message) {
+  listening = value;
+  $("micButton").classList.toggle("listening", value);
+  $("micButton").setAttribute("aria-label", value ? "إيقاف الاستماع" : "ابدأ التحدث");
+  $("listeningState").textContent = message || (value ? "سامعتك، احكي براحتك" : "اضغط واحكي، وأنا بسمعك");
+}
+
+function startRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    $("listeningState").textContent = "متصفحك ما بدعم التعرّف على الصوت؛ اكتبي رسالتك.";
+    return;
+  }
+  recognition = new SpeechRecognition();
+  recognition.lang = "ar-JO";
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  let finalText = "";
+  recognition.onstart = () => setListening(true);
+  recognition.onresult = (event) => {
+    let interim = "";
+    for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      const text = event.results[i][0].transcript;
+      if (event.results[i].isFinal) finalText += text;
+      else interim += text;
+    }
+    $("voiceHint").textContent = finalText || interim || "سامعتك...";
+  };
+  recognition.onerror = (event) => setListening(false, event.error === "not-allowed" ? "اسمحي للمتصفح باستخدام المايك." : "صار خلل بسيط بالصوت، جرّبي مرة ثانية.");
+  recognition.onend = () => {
+    setListening(false);
+    $("voiceHint").textContent = "التعرّف على الكلام يعتمد على متصفحك.";
+    if (finalText.trim()) submitMessage(finalText);
+  };
+  try { recognition.start(); } catch { setListening(false, "ما قدرت أفتح المايك، جرّبي كمان مرة."); }
+}
+
+function card(title, lines, actionLabel, action) {
+  const box = document.createElement("article");
+  box.className = "integration-card";
+  const heading = document.createElement("h3");
+  heading.textContent = title;
+  box.append(heading);
+  for (const line of lines) {
+    const p = document.createElement("p");
+    p.textContent = line;
+    box.append(p);
+  }
+  if (actionLabel && action) {
+    const button = document.createElement("button");
+    button.className = "secondary-button";
+    button.type = "button";
+    button.textContent = actionLabel;
+    button.addEventListener("click", action);
+    box.append(button);
+  }
+  return box;
+}
+
+function renderOverview(data) {
+  integrationData = data;
+  const status = $("integrationStatus");
+  const details = $("integrationDetails");
+  status.replaceChildren();
+  details.replaceChildren();
+  const github = data.github || {};
+  const render = data.render || {};
+  const githubRepos = github.repositories || [];
+  const renderServices = render.services || [];
+  status.append(card("الذكاء الاصطناعي", [data.status?.ai?.enabled ? "مفعّل بإعداد الخادم" : "متوقف افتراضياً لتجنّب التكلفة"], null, null));
+  status.append(card("GitHub", [github.ok ? `${githubRepos.length} مستودع ظاهر` : (github.error || "مش موصول")], github.ok ? "عرض المستودعات" : null, github.ok ? () => showRepositories(githubRepos, data.status?.actions?.githubDispatchEnabled) : null));
+  status.append(card("Render", [render.ok ? `${renderServices.length} خدمة ظاهرة` : (render.error || "مش موصول")], render.ok ? "عرض الخدمات" : null, render.ok ? () => showServices(renderServices, data.status?.render?.deploysEnabled) : null));
+  status.append(card("قاعدة البيانات", [data.status?.database?.configured ? "موصولة للقراءة فقط" : "أضيفي DATABASE_URL_READONLY بالخادم"], "فحص الجداول", showDatabase));
+}
+
+function addIntegrationRow(title, detail, url) {
+  const row = document.createElement(url ? "a" : "div");
+  row.className = "integration-row";
+  if (url) { row.href = url; row.target = "_blank"; row.rel = "noopener noreferrer"; }
+  const strong = document.createElement("strong");
+  strong.textContent = title;
+  row.append(strong, document.createTextNode(detail));
+  $("integrationDetails").append(row);
+}
+
+function showRepositories(repositories, dispatchEnabled) {
+  const target = $("integrationDetails");
+  target.replaceChildren();
+  if (!repositories.length) return addIntegrationRow("GitHub", "ما ظهر مستودع بهالطلب.");
+  for (const repo of repositories) {
+    const row = document.createElement("div");
+    row.className = "integration-row";
+    const heading = document.createElement("strong");
+    const link = document.createElement("a");
+    link.href = repo.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = repo.fullName;
+    heading.append(link);
+    row.append(heading, document.createTextNode(`${repo.private ? "خاص" : "عام"} · الفرع ${repo.defaultBranch}`));
+    const check = document.createElement("button");
+    check.type = "button";
+    check.className = "secondary-button";
+    check.textContent = "آخر فحوص Actions";
+    check.addEventListener("click", () => showWorkflowRuns(repo.fullName));
+    row.append(document.createTextNode(" "), check);
+    if (dispatchEnabled) {
+      const run = document.createElement("button");
+      run.type = "button";
+      run.className = "secondary-button";
+      run.textContent = "تشغيل workflow";
+      run.addEventListener("click", () => dispatchWorkflow(repo.fullName, repo.defaultBranch));
+      row.append(document.createTextNode(" "), run);
+    }
+    target.append(row);
+  }
+}
+
+async function showWorkflowRuns(repository) {
+  try {
+    const runs = await api(`/api/github/workflows?repository=${encodeURIComponent(repository)}`);
+    $("integrationDetails").replaceChildren();
+    if (!runs.length) return addIntegrationRow(repository, "ما في تشغيلات مسجلة.");
+    for (const run of runs) addIntegrationRow(run.name || "GitHub Actions", `${run.status}${run.conclusion ? ` · ${run.conclusion}` : ""} · ${run.branch || ""}`, run.url);
+  } catch (error) { addIntegrationRow(repository, error.message); }
+}
+
+async function dispatchWorkflow(repository, defaultBranch) {
+  const workflow = prompt("اسم ملف workflow المسموح، مثل ci.yml:");
+  if (!workflow) return;
+  const ref = prompt("اسم الفرع اللي بدك تشغّلي عليه:", defaultBranch);
+  if (!ref || !confirm(`رح أطلب من GitHub تشغيل ${workflow} على ${repository} (${ref}). ممكن يستهلك دقائق Actions. أكّدي؟`)) return;
+  try {
+    await api("/api/github/workflows/dispatch", { method: "POST", body: JSON.stringify({ repository, workflow, ref, confirm: true }) });
+    addIntegrationRow(repository, `انقبل طلب تشغيل ${workflow}. ما تم دمج أي كود.`);
+  } catch (error) { addIntegrationRow(repository, error.message); }
+}
+
+function showServices(services, deploysEnabled) {
+  const target = $("integrationDetails");
+  target.replaceChildren();
+  for (const service of services) {
+    const row = document.createElement("div");
+    row.className = "integration-row";
+    const title = document.createElement("strong");
+    title.textContent = service.name || service.id;
+    row.append(title, document.createTextNode(`${service.type || "service"} · ${service.suspended ? "موقوفة" : "نشطة"}`));
+    const statusButton = document.createElement("button");
+    statusButton.type = "button";
+    statusButton.className = "secondary-button";
+    statusButton.textContent = "آخر عمليات النشر";
+    statusButton.addEventListener("click", () => showDeploys(service.id));
+    row.append(document.createTextNode(" "), statusButton);
+    if (deploysEnabled) {
+      const deployButton = document.createElement("button");
+      deployButton.type = "button";
+      deployButton.className = "secondary-button";
+      deployButton.textContent = "ابدئي نشر";
+      deployButton.addEventListener("click", () => deployService(service));
+      row.append(document.createTextNode(" "), deployButton);
+    }
+    target.append(row);
+  }
+}
+
+async function showDeploys(serviceId) {
+  try {
+    const deploys = await api(`/api/render/deploys?serviceId=${encodeURIComponent(serviceId)}`);
+    $("integrationDetails").replaceChildren();
+    if (!deploys.length) return addIntegrationRow(serviceId, "ما في عمليات نشر ظاهرة.");
+    for (const deploy of deploys) addIntegrationRow(deploy.id, `${deploy.status}${deploy.commit ? ` · ${deploy.commit.slice(0, 8)}` : ""} · ${deploy.createdAt || ""}`);
+  } catch (error) { addIntegrationRow(serviceId, error.message); }
+}
+
+async function deployService(service) {
+  if (!confirm(`رح أطلب نشر خدمة ${service.name}. هذا الإجراء ممكن يغيّر النسخة الحية أو يسبب تكلفة. تكمّلي؟`)) return;
+  try {
+    await api("/api/render/deploy", { method: "POST", body: JSON.stringify({ serviceId: service.id, confirm: true }) });
+    addIntegrationRow(service.name, "انقبل طلب النشر. ما أرسلت أي طلب قبل تأكيدك.");
+  } catch (error) { addIntegrationRow(service.name, error.message); }
+}
+
+async function showDatabase() {
+  try {
+    const data = await api("/api/integrations/database");
+    $("integrationDetails").replaceChildren();
+    addIntegrationRow(data.label || "قاعدة البيانات", `${data.tables.length} جدول — أسماء فقط، بدون قراءة سجلات أو تعديل.`);
+    for (const table of data.tables) addIntegrationRow(`${table.schema}.${table.name}`, "جدول للعرض فقط.");
+  } catch (error) { $("integrationDetails").replaceChildren(); addIntegrationRow("قاعدة البيانات", error.message); }
+}
+
+async function refreshIntegrations() {
+  $("integrationStatus").replaceChildren(document.createTextNode("بفحص الاتصالات..."));
+  $("integrationDetails").replaceChildren();
+  try { renderOverview(await api("/api/integrations/overview")); }
+  catch (error) { $("integrationStatus").replaceChildren(); $("integrationDetails").replaceChildren(); addIntegrationRow("الاتصالات", error.message); }
+}
+
+async function checkAuth() {
+  try {
+    const state = await api("/api/auth/status");
+    $("loginPanel").hidden = state.loginRequired && !state.authenticated;
+    $("appContent").hidden = state.loginRequired && !state.authenticated;
+    $("logoutButton").hidden = !state.authenticated || !state.loginRequired;
+    if (state.authenticated) refreshIntegrations();
+  } catch (error) {
+    $("loginPanel").hidden = false;
+    $("loginError").textContent = `ما قدرت أوصل للخادم: ${error.message}`;
+  }
+}
+
+$("loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("loginError").textContent = "";
+  try {
+    await api("/api/auth/login", { method: "POST", body: JSON.stringify({ accessToken: $("accessToken").value }) });
+    $("accessToken").value = "";
+    checkAuth();
+  } catch (error) { $("loginError").textContent = error.message; }
+});
+$("logoutButton").addEventListener("click", async () => {
+  try { await api("/api/auth/logout", { method: "POST", body: "{}" }); } finally { location.reload(); }
+});
+$("chatForm").addEventListener("submit", (event) => { event.preventDefault(); submitMessage($("messageInput").value); });
+$("micButton").addEventListener("click", () => listening && recognition ? recognition.stop() : startRecognition());
+$("refreshIntegrations").addEventListener("click", refreshIntegrations);
+$("settingsButton").addEventListener("click", () => $("settingsDialog").showModal());
+$("testVoiceButton").addEventListener("click", () => speak("يا هلا والله، أنا رفيق. جاهزة أسمعك وأساعدك."));
+$("voiceSelect").addEventListener("change", () => storageSet("rafiqVoiceName", $("voiceSelect").value));
+$("voiceToggle").checked = storageGet("rafiqVoiceEnabled") !== "false";
+$("voiceToggle").addEventListener("change", () => storageSet("rafiqVoiceEnabled", String($("voiceToggle").checked)));
+if ("speechSynthesis" in window) {
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+checkAuth();

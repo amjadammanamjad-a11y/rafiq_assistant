@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: rafiq-assistant-dev
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
+      - key: OPENAI_ENABLE
+        value: "false"
+      - key: OPENAI_MODEL
+        value: gpt-6.3-astra
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: RAFIQ_ACCESS_TOKEN
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_ALLOWED_REPOS
+        sync: false
+      - key: GITHUB_ENABLE_DISPATCH
+        value: "false"
+      - key: RENDER_API_KEY
+        sync: false
+      - key: RENDER_ENABLE_DEPLOYS
+        value: "false"
+      - key: RENDER_DEPLOY_SERVICE_IDS
+        sync: false
+      - key: DATABASE_URL_READONLY
+        sync: false
+      - key: DATABASE_LABEL
+        value: قاعدة بيانات للقراءة فقط
