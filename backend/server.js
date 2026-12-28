@@ -147,19 +147,19 @@ export function createApp({ config = process.env } = {}) {
     try { res.json(await runReadTool("database_overview")); }
     catch (error) { res.status(503).json({ error: String(error.message || "قاعدة البيانات غير متاحة.") }); }
   });
-  app.get("/api/tools/time", requireAuth, (req, res) => {
+  app.get("/api/tools/time", (req, res) => {
     try { res.json(getTime(String(req.query.timeZone || "Asia/Amman"))); }
     catch (error) { res.status(400).json({ error: error.message }); }
   });
-  app.get("/api/tools/search", requireAuth, async (req, res) => {
+  app.get("/api/tools/search", async (req, res) => {
     try { res.json(await searchWikipedia(String(req.query.q || ""))); }
     catch (error) { res.status(502).json({ error: String(error.message || "تعذّر البحث.") }); }
   });
-  app.get("/api/tools/weather", requireAuth, async (req, res) => {
+  app.get("/api/tools/weather", async (req, res) => {
     try { res.json(await getWeather(String(req.query.place || ""))); }
     catch (error) { res.status(502).json({ error: String(error.message || "تعذّر جلب الطقس.") }); }
   });
-  app.get("/api/tools/convert", requireAuth, async (req, res) => {
+  app.get("/api/tools/convert", async (req, res) => {
     try {
       const amount = String(req.query.amount || "");
       const from = String(req.query.from || "");
@@ -184,7 +184,7 @@ export function createApp({ config = process.env } = {}) {
     catch (error) { res.status(403).json({ error: String(error.message || "تعذّر بدء النشر.") }); }
   });
 
-  app.post("/api/chat", requireAuth, sameOrigin, chatLimit, async (req, res) => {
+  app.post("/api/chat", sameOrigin, chatLimit, async (req, res) => {
     const messages = normalizeMessages(req.body?.messages);
     if (!messages.length) return res.status(400).json({ error: "اكتبي رسالة أول." });
     const prompt = messages.at(-1)?.content?.[0]?.text || "";
