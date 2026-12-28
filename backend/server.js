@@ -3,13 +3,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { convertCurrency, convertUnits, getTime, getWeather, searchWikipedia } from "./public_tools.js";
-import { assistantTools, dispatchGitHubWorkflow, integrationStatus, listGitHubRepositories, listGitHubWorkflowRuns, listRenderDeploys, listRenderServices, runReadTool, triggerRenderDeploy } from "./integrations.js";
+import { dispatchGitHubWorkflow, integrationStatus, listGitHubRepositories, listGitHubWorkflowRuns, listRenderDeploys, listRenderServices, runReadTool, triggerRenderDeploy } from "./integrations.js";
+import { localJordanianReply } from "./local_conversation.js";
 import { constantTimeEqual, createSessionSigner, normalizeMessages, parseCookies, SYSTEM_INSTRUCTIONS } from "./security.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, "..");
 const COOKIE_NAME = "rafiq_session";
-const model = process.env.OPENAI_MODEL || "gpt-6.3-astra";
 
 function limiter({ windowMs, limit }) {
   const rows = new Map();
@@ -24,51 +24,6 @@ function limiter({ windowMs, limit }) {
     if (entry.count > limit) return res.status(429).json({ error: "طلبات كثيرة، استني شوي وجربي مرة ثانية." });
     next();
   };
-}
-
-function escapeProviderError(response) {
-  const err = new Error("تعذّر الاتصال بخدمة الذكاء الاصطناعي.");
-  err.status = response.status;
-  return err;
-}
-
-async function requestAssistant(messages) {
-  if (process.env.OPENAI_ENABLE !== "true") {
-    const error = new Error("الذكاء الاصطناعي متوقف افتراضياً حتى ما يصير استخدام أو تكلفة بدون موافقتك. فعّليه بإعداد OPENAI_ENABLE=true بعد الموافقة.");
-    error.status = 503;
-    throw error;
-  }
-  if (!process.env.OPENAI_API_KEY) {
-    const error = new Error("خدمة الذكاء الاصطناعي مش مهيّأة؛ أضيفي OPENAI_API_KEY على الخادم.");
-    error.status = 503;
-    throw error;
-  }
-  let payload = { model, instructions: SYSTEM_INSTRUCTIONS, input: messages, tools: assistantTools, tool_choice: "auto", max_output_tokens: 700, store: false };
-  for (let round = 0; round < 4; round += 1) {
-    const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(25000),
-    });
-    if (!response.ok) throw escapeProviderError(response);
-    const data = await response.json();
-    const calls = (data.output || []).filter((item) => item.type === "function_call");
-    if (!calls.length) {
-      const answer = data.output_text || (data.output || []).flatMap((item) => item.content || []).filter((item) => item.type === "output_text").map((item) => item.text).join("\n");
-      return String(answer || "ما وصلني رد واضح، جرّبي تحكيلي مرة ثانية.").slice(0, 8000);
-    }
-    if (round === 3 || calls.length > 4) break;
-    const outputs = [];
-    for (const call of calls) {
-      let result;
-      try { result = await runReadTool(call.name, JSON.parse(call.arguments || "{}")); }
-      catch (error) { result = { error: String(error.message || "تعذّر تنفيذ القراءة.") }; }
-      outputs.push({ type: "function_call_output", call_id: call.call_id, output: JSON.stringify(result).slice(0, 16000) });
-    }
-    payload = { model, instructions: SYSTEM_INSTRUCTIONS, input: [...payload.input, ...data.output, ...outputs], tools: assistantTools, tool_choice: "auto", max_output_tokens: 700, store: false };
-  }
-  return "وصلت للحد الآمن لعدد خطوات قراءة الخدمات في هالرد. احكيلي شو بدك أفحص تحديداً.";
 }
 
 export function createApp({ config = process.env } = {}) {
@@ -193,7 +148,7 @@ export function createApp({ config = process.env } = {}) {
     const searchMatch = prompt.match(/^(?:ابحث|دور(?:لي)?|فتش(?:لي)?)(?:\s+عن)?\s+(.+)$/i);
     const currencyMatch = prompt.match(/(?:حوّل|حول|كم يساوي)\s*([\d.,]+)\s*([A-Z]{3})\s*(?:إلى|الى|ل|to)\s*([A-Z]{3})/i);
     const conversionMatch = prompt.match(/(?:حوّل|حول|كم يساوي)\s*([\d.,]+)\s*([a-zA-Z]{1,3})\s*(?:إلى|الى|ل|to)\s*([a-zA-Z]{1,3})/i);
-    const timeAsked = /(?:الساعة|الوقت|توقيت)/i.test(prompt);
+    const timeAsked = /(?:الساعة|الوقت|توقيت|هسه|هسا|هسّا|هسّه|هلأ|هالوقت)/i.test(prompt);
     try {
       if (weatherMatch) {
         const weather = await getWeather(weatherMatch[1].trim());
@@ -216,10 +171,12 @@ export function createApp({ config = process.env } = {}) {
       }
       if (timeAsked) {
         const zoneMatch = prompt.match(/[A-Za-z_]+\/[A-Za-z_+-]+(?:\/[A-Za-z_+-]+)?/);
-        const data = getTime(zoneMatch?.[0] || userZone);
-        return res.json({ answer: `هسا الساعة ${data.formatted} حسب ${data.timeZone}.` });
+        const zone = zoneMatch?.[0] || userZone;
+        const time = new Intl.DateTimeFormat("ar-JO", { timeZone: zone, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date());
+        const place = zone === "Asia/Amman" ? "بتوقيت عمّان" : `حسب ${zone}`;
+        return res.json({ answer: `هسّه الساعة ${time}، ${place}.` });
       }
-      res.json({ answer: await requestAssistant(messages) });
+      res.json({ answer: localJordanianReply(prompt) });
     }
     catch (error) {
       const status = [401, 403, 429, 503].includes(error.status) ? error.status : 502;
