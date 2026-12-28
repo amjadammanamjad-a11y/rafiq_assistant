@@ -331,31 +331,6 @@ async function refreshIntegrations() {
   catch (error) { $("integrationStatus").replaceChildren(); $("integrationDetails").replaceChildren(); addIntegrationRow("الاتصالات", error.message); }
 }
 
-async function checkAuth() {
-  try {
-    const state = await api("/api/auth/status");
-    $("loginPanel").hidden = !(state.loginRequired && !state.authenticated);
-    $("appContent").hidden = state.loginRequired && !state.authenticated;
-    $("logoutButton").hidden = !state.authenticated || !state.loginRequired;
-    if (state.authenticated) refreshIntegrations();
-  } catch (error) {
-    $("loginPanel").hidden = false;
-    $("loginError").textContent = `ما قدرت أوصل للخادم: ${error.message}`;
-  }
-}
-
-$("loginForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  $("loginError").textContent = "";
-  try {
-    await api("/api/auth/login", { method: "POST", body: JSON.stringify({ accessToken: $("accessToken").value }) });
-    $("accessToken").value = "";
-    checkAuth();
-  } catch (error) { $("loginError").textContent = error.message; }
-});
-$("logoutButton").addEventListener("click", async () => {
-  try { await api("/api/auth/logout", { method: "POST", body: "{}" }); } finally { location.reload(); }
-});
 $("chatForm").addEventListener("submit", (event) => { event.preventDefault(); submitMessage($("messageInput").value); });
 $("micButton").addEventListener("click", () => listening && recognition ? recognition.stop() : startRecognition());
 $("refreshIntegrations").addEventListener("click", refreshIntegrations);
@@ -384,4 +359,4 @@ if ("speechSynthesis" in window) {
   window.speechSynthesis.onvoiceschanged = loadVoices;
 }
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
-checkAuth();
+refreshIntegrations();
