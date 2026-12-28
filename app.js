@@ -71,14 +71,20 @@ function showSources(sources = []) {
 }
 
 function preferenceVoice(voices) {
+  const isArabic = (voice) => /^ar([_-]|$)/i.test(voice.lang);
   const saved = storageGet("rafiqVoiceName");
-  if (saved) {
-    const found = voices.find((voice) => voice.name === saved);
-    if (found) return found;
-  }
-  const arabic = voices.filter((voice) => /^ar([_-]|$)/i.test(voice.lang));
-  const likelyFeminine = /female|woman|zira|sara|salma|layla|laila|noura|nora|huda|heba|lina|mariam|fatima/i;
-  return arabic.find((voice) => likelyFeminine.test(voice.name)) || arabic[0] || voices[0] || null;
+  const savedVoice = voices.find((voice) => voice.name === saved && isArabic(voice));
+  if (savedVoice) return savedVoice;
+
+  const arabic = voices.filter(isArabic);
+  const feminineNames = /female|woman|zira|sara|sarah|salma|layla|laila|noura|nora|huda|heba|lina|mariam|fatima|rana|dana|yara|maya|rasha|ruba|dima|maha|amira/i;
+  const score = (voice) => {
+    const lang = String(voice.lang || "").replace(/_/g, "-").toLowerCase();
+    const localeScore = lang === "ar-jo" ? 100 : lang === "ar-ps" ? 80 : lang.startsWith("ar-") ? 55 : 40;
+    const genderScore = String(voice.gender || "").toLowerCase() === "female" ? 40 : 0;
+    return localeScore + genderScore + (feminineNames.test(voice.name) ? 30 : 0);
+  };
+  return arabic.sort((a, b) => score(b) - score(a))[0] || null;
 }
 
 function loadVoices() {
@@ -98,7 +104,7 @@ function speak(text) {
   if (!$("voiceToggle").checked || !("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "ar-JO";
+  utterance.lang = selected?.lang || "ar-JO";
   utterance.rate = Number($("rateInput").value || 0.95);
   const selected = voiceList.find((voice) => voice.name === $("voiceSelect").value) || preferenceVoice(voiceList);
   if (selected) utterance.voice = selected;
