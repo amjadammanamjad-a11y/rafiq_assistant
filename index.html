@@ -51,10 +51,10 @@
     <label class="setting-row"><span><strong>الوضع الليلي</strong><small>تغيير ألوان الواجهة على هالجهاز.</small></span><input type="checkbox" id="themeToggle"></label>
     <label class="setting-block" for="voiceSelect">الصوت المتاح على الجهاز<select id="voiceSelect"><option value="">اختاري صوتاً</option></select></label>
     <label class="setting-block" for="rateInput">سرعة القراءة<input id="rateInput" type="range" min="0.75" max="1.15" step="0.05" value="0.95"></label>
-    <p class="setup-note">أسماء الأصوات ومخارج الحروف تختلف حسب الجهاز. رفيق يفضّل صوتاً عربياً نسائياً إذا كان متاحاً، واللهجة المنطوقة تعتمد على محرّك الصوت. الردود الصوتية مولّدة آلياً.</p>
+    <p class="setup-note">رفيق يختار صوتاً عربياً نسائياً من جهازك إذا كان متاحاً. إذا ما ظهر، يجرّب صوت الجهاز الافتراضي بلغة عربية؛ النطق واللهجة يعتمدان على أصوات الجهاز.</p>
     <button type="button" class="secondary-button" id="testVoiceButton">جرّبي الصوت</button>
     <button type="button" class="secondary-button" id="clearHistoryButton">مسح سجل المحادثة</button>
   </dialog>
-  <script src="app.js?v=rafiq-audio-controls-1" defer></script>
+  <script src="app.js?v=rafiq-audio-fallback-2" defer></script>
 </body>
 </html>
