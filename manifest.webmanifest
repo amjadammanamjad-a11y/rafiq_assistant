@@ -1,0 +1,12 @@
+{
+  "name": "رفيق - مساعدك الشخصي",
+  "short_name": "رفيق",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f5ef",
+  "theme_color": "#f6f5ef",
+  "description": "مساعدك الصوتي باللغة العربية واللهجة الأردنية",
+  "icons": [{"src":"icons/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
