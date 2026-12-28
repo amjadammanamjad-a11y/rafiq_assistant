@@ -5,7 +5,7 @@ import express from "express";
 import { convertCurrency, convertUnits, getTime, getWeather, searchWikipedia } from "./public_tools.js";
 import { dispatchGitHubWorkflow, integrationStatus, listGitHubRepositories, listGitHubWorkflowRuns, listRenderDeploys, listRenderServices, runReadTool, triggerRenderDeploy } from "./integrations.js";
 import { localJordanianReply } from "./local_conversation.js";
-import { constantTimeEqual, createSessionSigner, normalizeMessages, parseCookies, SYSTEM_INSTRUCTIONS } from "./security.js";
+import { constantTimeEqual, createSessionSigner, normalizeMessages, parseCookies } from "./security.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, "..");
