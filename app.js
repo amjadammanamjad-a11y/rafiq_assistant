@@ -192,21 +192,35 @@ function startRecognition() {
   recognition.interimResults = true;
   recognition.continuous = false;
   let finalText = "";
+  let submitted = false;
   recognition.onstart = () => setListening(true);
   recognition.onresult = (event) => {
     let interim = "";
     for (let i = event.resultIndex; i < event.results.length; i += 1) {
-      const text = event.results[i][0].transcript;
-      if (event.results[i].isFinal) finalText += text;
-      else interim += text;
+      const text = event.results[i][0].transcript.trim();
+      if (event.results[i].isFinal && text) finalText = [finalText, text].filter(Boolean).join(" ");
+      else interim = [interim, text].filter(Boolean).join(" ");
     }
     $("voiceHint").textContent = finalText || interim || "سامعتك...";
+    if (finalText && !submitted) {
+      submitted = true;
+      const command = finalText.trim();
+      setListening(false, "وصلني كلامك، عم ببعتلك إياه...");
+      submitMessage(command);
+    }
   };
-  recognition.onerror = (event) => setListening(false, event.error === "not-allowed" ? "اسمحي للمتصفح باستخدام المايك." : "صار خلل بسيط بالصوت، جرّبي مرة ثانية.");
+  recognition.onerror = (event) => {
+    submitted = true;
+    setListening(false, event.error === "not-allowed" ? "اسمحي للمتصفح باستخدام المايك." : event.error === "no-speech" ? "ما وصلني كلام واضح؛ جرّبي احكي مرة ثانية." : "صار خلل بالتعرّف على الصوت؛ جرّبي مرة ثانية.");
+  };
   recognition.onend = () => {
     setListening(false);
-    $("voiceHint").textContent = "التعرّف على الكلام يعتمد على متصفحك.";
-    if (finalText.trim()) submitMessage(finalText);
+    if (!submitted && finalText.trim()) {
+      submitted = true;
+      submitMessage(finalText.trim());
+    } else if (!submitted) {
+      $("voiceHint").textContent = "ما وصلني كلام؛ اضغطي المايك واحكي مرة ثانية.";
+    }
   };
   try { recognition.start(); } catch { setListening(false, "ما قدرت أفتح المايك، جرّبي كمان مرة."); }
 }
