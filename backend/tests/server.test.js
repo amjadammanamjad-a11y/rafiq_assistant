@@ -44,13 +44,29 @@ test("app opens the Arabic chat directly and protects project administration", a
   assert.equal(badOrigin.status, 403);
 
   const publicChat = await request("/api/chat", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "مرحبا" }] }) });
-  assert.equal(publicChat.status, 503);
+  assert.equal(publicChat.status, 200);
+  assert.match((await publicChat.json()).answer, /يا هلا/);
   const chat = await request("/api/chat", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "مرحبا" }] }) });
-  assert.equal(chat.status, 503);
+  assert.equal(chat.status, 200);
+  assert.match((await chat.json()).answer, /يا هلا/);
   const deploy = await request("/api/render/deploy", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ serviceId: "srv_test", confirm: true }) });
   assert.equal(deploy.status, 403);
   const dispatch = await request("/api/github/workflows/dispatch", { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ repository: "owner/repo", workflow: "ci.yml", ref: "main", confirm: true }) });
   assert.equal(dispatch.status, 403);
+
+  const testPrompts = [
+    ["كيفك رفيق؟", /كيف يومك/],
+    ["شو أخبارك؟", /الحمد لله منيحة/],
+    ["شو بتعملي اليوم؟", /اليوم بساعدك/],
+    ["كم الساعة هسه؟", /هسّه الساعة/],
+    ["مش فاهم عليك، وضّحيلي.", /ولا يهمك/],
+    ["احكي معي باللهجة الأردنية.", /بلهجة عمّانية/],
+  ];
+  for (const [prompt, expected] of testPrompts) {
+    const response = await request("/api/chat", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: prompt }] }) });
+    assert.equal(response.status, 200, prompt);
+    assert.match((await response.json()).answer, expected, prompt);
+  }
 
   const time = await request("/api/tools/time?timeZone=Asia%2FAmman");
   assert.equal(time.status, 200);
